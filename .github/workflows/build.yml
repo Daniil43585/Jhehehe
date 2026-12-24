@@ -1,0 +1,42 @@
+name: Build WinDNS APK
+on:
+  push:
+    paths-ignore:
+      - "*.md"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract uploaded project ZIP (if present)
+        shell: bash
+        run: |
+          shopt -s nullglob
+          zips=( *.zip )
+          if [ "${#zips[@]}" -gt 1 ]; then
+            echo "::error::Оставьте в корне репозитория только один ZIP проекта."
+            exit 1
+          fi
+          if [ "${#zips[@]}" -eq 1 ]; then
+            unzip -o "${zips[0]}" -x '.github/*'
+          fi
+          test -f settings.gradle.kts || { echo "::error::Не найден settings.gradle.kts в корне проекта."; exit 1; }
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinDNS-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
